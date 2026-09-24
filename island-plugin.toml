@@ -7,7 +7,7 @@ version = "0.1.0"
 description = "Claude Code, Codex, and Grok session status at a glance. Local lifecycle hooks; no transcript collection."
 authors = ["Island"]
 license = "MIT"
-homepage = "https://github.com/Sullivansome/agent-pulse"
+homepage = "https://island-agent-pulse.pages.dev/"
 repository = "https://github.com/Sullivansome/agent-pulse"
 
 [entry]

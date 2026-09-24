@@ -2,6 +2,8 @@
 
 Claude Code, Codex (desktop and CLI), and the official xAI Grok CLI in one Island surface. Session status comes from local lifecycle hooks. No API key, server, transcript scanner, or terminal scraping is needed.
 
+[Website and setup guide](https://island-agent-pulse.pages.dev/) · [Website development](website/README.md) · [Market discovery metadata](https://island-agent-pulse.pages.dev/.well-known/island-plugin.json)
+
 ## Connect
 
 Build and connect from this standalone repository (stable Rust with edition 2024 support required):

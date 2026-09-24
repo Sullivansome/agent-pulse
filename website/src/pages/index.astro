@@ -1,0 +1,60 @@
+---
+import Site from '../layouts/Site.astro';
+import Preview from '../components/Preview.astro';
+import Code from '../components/Code.astro';
+import metadata from '../../plugin.json';
+const build = `git clone https://github.com/Sullivansome/agent-pulse.git
+cd agent-pulse
+./scripts/package.sh`;
+const install = `island-cli plugin install ./dist/com.sullivansome.agent-pulse`;
+const connect = `./scripts/agent-pulse-setup.sh`;
+---
+<Site>
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="product-note"><span class="signal-mark" aria-hidden="true"></span>Local agent status, for Island</p>
+      <h1 id="hero-title">Keep your agents<br class="desktop-break" /> in sight.</h1>
+      <p class="lede">Claude Code, Codex, and Grok are working.<br class="desktop-break" /> See which session needs your next move.</p>
+      <div class="actions"><a class="button" href="#setup">Set up Agent Pulse <span aria-hidden="true">↗</span></a><a class="text-link" href={metadata.links.source}>Read the source ↗</a></div>
+      <p class="hero-meta">macOS & Linux · MIT plugin · Island required</p>
+    </div>
+    <Preview />
+  </section>
+
+  <section class="workflow wrap" aria-label="Using Agent Pulse">
+    {metadata.features.map(feature => <article><h2>{feature.title}</h2><p>{feature.description}</p></article>)}
+  </section>
+
+  <section class="agents wrap" id="agents" aria-labelledby="agents-title">
+    <div class="section-intro"><h2 id="agents-title">Different agents.<br />One place to check.</h2><p>Agent Pulse listens to local lifecycle hooks. Each tool reports a little differently, and the interface keeps that distinction.</p></div>
+    <div class="provider-table">
+      <div class="provider-row"><h3><img src="/icons/claude.png" width="32" height="32" alt="" loading="lazy" />Claude Code</h3><p>CLI lifecycle hooks</p><p>Working, permission requests, supported questions, and turn end.</p></div>
+      <div class="provider-row"><h3><img src="/icons/codex.png" width="32" height="32" alt="" loading="lazy" />Codex</h3><p>Desktop + CLI hooks</p><p>Exact desktop task links. Review and trust hooks in Codex before the first signal.</p></div>
+      <div class="provider-row"><h3><img src="/icons/grok.svg" width="32" height="32" alt="" loading="lazy" />Grok</h3><p>Official xAI CLI</p><p>Lifecycle hooks for activity; the local session registry helps identify closed sessions.</p></div>
+    </div>
+    <aside class="accuracy-note"><strong>A note on Codex approvals.</strong><p>“Approve for me” also emits permission hooks. Those signals alone cannot tell us whether a person needs to approve anything. Agent Pulse shows a neutral permission check; explicit questions can still move a session to “Needs you”.</p></aside>
+  </section>
+
+  <section class="setup-band" id="setup" aria-labelledby="setup-title">
+    <div class="wrap">
+      <div class="setup-intro"><div><h2 id="setup-title">Connect once.<br />Keep your usual workflow.</h2><p>Build the open-source plugin, install it in Island, then connect your agents.</p></div><p class="prerequisite">You’ll need a compatible Island host with its CLI, stable Rust with edition 2024 support, and macOS or Linux. <a href="https://island-companion.pages.dev/guide/">Island release status ↗</a></p></div>
+      <ol class="setup-steps">
+        <li><div class="step-copy"><h3>Build the plugin</h3><p>Run this in your terminal. Packaging creates a local plugin folder; it does not install hooks.</p></div><Code label="Clone and build" command={build} /></li>
+        <li><div class="step-copy"><h3>Install in Island</h3><p>Review the requested permissions. You can also select the built folder through Market → My plugins → Install from folder.</p></div><Code label="Install the local package" command={install} /></li>
+        <li><div class="step-copy"><h3>Connect and review</h3><p>This adds hooks for all three tools and backs up changed configuration. Restart Claude Code and Grok. In Codex, review and trust the hooks in Settings → Hooks or <code>/hooks</code>.</p></div><Code label="Install local lifecycle hooks" command={connect} /></li>
+      </ol>
+      <div class="first-signal"><span aria-hidden="true">→</span><p><strong>Start a task to confirm the connection.</strong> Installed hooks and recorded activity are shown separately. Existing sessions appear after their next lifecycle signal.</p><a href="https://github.com/Sullivansome/agent-pulse#connect">Setup reference ↗</a></div>
+    </div>
+  </section>
+
+  <section class="details wrap" id="details" aria-labelledby="details-title">
+    <div class="privacy-copy"><h2 id="details-title">Status stays<br />on your machine.</h2><p>The receiver records session identifiers, project names, lifecycle state, timestamps, and process identity. It keeps bounded request metadata and input hashes to match events.</p><p>Prompts, tool arguments, results, terminal contents, and transcripts are not retained. No API key or remote status service is needed.</p><a class="text-link" href="https://github.com/Sullivansome/agent-pulse#commands-and-removal">Inspect the data contract ↗</a></div>
+    <div class="questions">
+      <details open><summary>Does “Turn ended” mean the job is done?</summary><p>It means the agent emitted a Stop event for one turn. A larger goal may continue. The next prompt starts work again; an ended turn is not a request for your input.</p></details>
+      <details><summary>What happens when I close a terminal?</summary><p>Session-end hooks and process tracking remove closed CLI sessions. Desktop sessions without a controlling terminal rely on session hooks. Process-inspection errors are not treated as proof of closure.</p></details>
+      <details><summary>Can it tell me that an agent is stuck?</summary><p>After 10 minutes without a hook, working sessions show “No recent signal”. A long model or tool call can also be silent. Agent Pulse reports what it observed; it cannot prove a task is stuck.</p></details>
+      <details><summary>How do I disconnect?</summary><p>Run <code>./scripts/agent-pulse-setup.sh --remove</code> from the source checkout before deleting plugin data. Disabling the surface in Island does not remove hooks. Unrelated hooks, backups, and recorded status are preserved.</p></details>
+      <details><summary>Is the plugin free?</summary><p>Agent Pulse is MIT licensed. The Island host and management CLI are separate, proprietary software. Their purchase terms are published on the Island website.</p><a href="https://island-companion.pages.dev/license/">Island terms ↗</a></details>
+    </div>
+  </section>
+</Site>

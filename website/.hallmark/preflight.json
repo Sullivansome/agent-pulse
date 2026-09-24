@@ -1,0 +1,11 @@
+{
+  "date": "2026-09-23",
+  "audience": "developers",
+  "use_case": "understand session states and install/setup",
+  "tone": "precise and technical",
+  "framework": "Astro 7.3.3 static",
+  "existing_site": "none",
+  "existing_assets": "actual renderer example captures and provider artwork",
+  "motion": "CSS only; no autoplay",
+  "source": "plugin README and implementation; Website v1 schema"
+}

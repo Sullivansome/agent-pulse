@@ -1,0 +1,24 @@
+---
+import metadata from '../../plugin.json';
+---
+<div class="preview" id="states">
+  <div class="preview-heading"><span>One view. Every session.</span><span class="sample-label">Renderer examples</span></div>
+  <figure>
+    <div class="preview-stage">{metadata.previews.map((preview, i) => <img src={new URL(preview.url).pathname} alt={preview.alt} width="680" height={i === 0 ? '384' : '176'} hidden={i !== 0} data-preview={i} fetchpriority={i === 0 ? 'high' : 'auto'} />)}</div>
+    <div class="preview-controls" role="group" aria-label="Preview session states" hidden>{metadata.previews.map((preview, i) => <button type="button" data-state-index={i} aria-pressed={i === 0 ? 'true' : 'false'}>{preview.label}</button>)}</div>
+    <figcaption aria-live="polite">{metadata.previews[0].caption}</figcaption>
+  </figure>
+  <script type="application/json" id="preview-captions" set:html={JSON.stringify(metadata.previews.map(p => p.caption)).replace(/</g, '\\u003c')} />
+</div>
+<script>
+  const preview = document.querySelector<HTMLElement>('.preview')!;
+  const captions: string[] = JSON.parse(document.querySelector('#preview-captions')!.textContent!);
+  const buttons = [...preview.querySelectorAll<HTMLButtonElement>('[data-state-index]')];
+  preview.querySelector<HTMLElement>('.preview-controls')!.hidden = false;
+  buttons.forEach(button => button.addEventListener('click', () => {
+    const index = Number(button.dataset.stateIndex);
+    buttons.forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)));
+    preview.querySelectorAll<HTMLImageElement>('[data-preview]').forEach((img, i) => { img.hidden = i !== index; });
+    preview.querySelector('figcaption')!.textContent = captions[index];
+  }));
+</script>

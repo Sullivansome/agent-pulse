@@ -1,0 +1,43 @@
+[
+  {
+    "date": "2026-09-23",
+    "genre": "modern-minimal",
+    "macrostructure": "Narrative Workflow",
+    "theme": "Cobalt",
+    "nav": "N13 inline command search",
+    "footer": "Ft2 inline rule",
+    "brief": "Developers understand lifecycle states, install the plugin, and review hook setup.",
+    "enrichment": "Unmodified actual renderer examples, manually selected gallery",
+    "motion": "Pressed feedback and control colour transitions; no autoplay or scroll reveals",
+    "diversification": "Previous Island site: dark Workbench, N5, Ft1. This site: light technical workflow, N13, Ft2.",
+    "critique": {
+      "philosophy": 4,
+      "hierarchy": 4,
+      "execution": 4,
+      "specificity": 5,
+      "restraint": 5,
+      "variety": 4
+    },
+    "review": "Applicable Hallmark gates reviewed; no fabricated metrics, testimonials, chrome, or live-status claims. Status caveats and license boundary are explicit.",
+    "validation": [
+      "Astro: zero errors, warnings and hints",
+      "14 Playwright tests passed, including axe accessibility on the page and dialog",
+      "320/375/414/768/1280/1440px screenshots; 320\u20131920px clipping sweep passed",
+      "Keyboard search, Escape, focus restoration, preview selection, clipboard pending/success/error and no-JS behavior",
+      "Descriptor accepted by the Island CLI; only the reviewed website fields imported into the catalog",
+      "Production HTTPS: homepage, descriptor, previews and notices HTTP 200; live descriptor accepted by Island CLI",
+      "Live production browser passed: preview selection, setup search, section navigation, fonts and no JavaScript errors"
+    ],
+    "limitations": [
+      "Renderer examples contain illustrative sessions",
+      "Website tests do not establish native plugin accessibility or signed app release readiness"
+    ],
+    "deployment": {
+      "project": "island-agent-pulse",
+      "production": "https://island-agent-pulse.pages.dev/",
+      "preview": "https://89d59066.island-agent-pulse.pages.dev/",
+      "branch": "main",
+      "source": "uncommitted working tree"
+    }
+  }
+]
