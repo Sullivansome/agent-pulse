@@ -4,6 +4,10 @@ Claude Code, Codex (desktop and CLI), and the official xAI Grok CLI in one Islan
 
 [Website and setup guide](https://island-agent-pulse.pages.dev/) · [Website development](website/README.md) · [Market discovery metadata](https://island-agent-pulse.pages.dev/.well-known/island-plugin.json)
 
+Agent Pulse ships with [Island 1.0.0 for Apple silicon Macs](https://island.brighteng.org/guide/). The official app requires an [Island 1.x license: US$19 once for two Macs](https://island.brighteng.org/pricing/), with 1.x updates and optional future major upgrades. The plugin itself remains MIT licensed.
+
+[More from bright](https://me.brighteng.org/)
+
 ## Connect
 
 Build and connect from this standalone repository (stable Rust with edition 2024 support required):
@@ -75,7 +79,13 @@ target/debug/island-plugin-agent-pulse status --json
 | Codex | `~/.codex/hooks.json` |
 | Grok | `~/.grok/hooks/island-agent-pulse.json` |
 
-Remove hooks **before** deleting the plugin data directory. Disabling the plugin stops the visual surface; use `setup --remove` to stop collecting new signals. Removal retains other hooks, backups, and recorded status. Local data lives in `Island/plugins/com.sullivansome.agent-pulse/data` under the platform application-data directory, alongside the host-provided plugin data. `sessions.json` stores only provider, session/turn identifiers, project basename, status, tool name, timestamps, pending request kinds and tool IDs/input SHA-256 digests (at most 16 per session), terminal agent PID/birth token/terminal identifier, and (on macOS) the owning application PID, process-start identity, bundle identifier, and name. Digests correlate Codex approvals that omit the tool-call ID without retaining the input itself. Hook bodies, prompts, tool arguments/results, complete workspace paths, terminal contents, and transcripts are not retained or sent anywhere. Hook responses are always `{}` and never grant permission, deny a tool, or continue a turn.
+For the bundled plugin in a standard Mac installation, remove hooks without a source checkout or Rust:
+
+```sh
+/Applications/Island.app/Contents/Resources/plugins/com.sullivansome.agent-pulse/island-plugin-agent-pulse setup --remove
+```
+
+Remove hooks **before** deleting Island or the plugin data directory. Disabling the plugin stops the visual surface; use `setup --remove` to stop collecting new signals. Removal retains other hooks, backups, and recorded status. Local data lives in `Island/plugins/com.sullivansome.agent-pulse/data` under the platform application-data directory, alongside the host-provided plugin data. `sessions.json` stores only provider, session/turn identifiers, project basename, status, tool name, timestamps, pending request kinds and tool IDs/input SHA-256 digests (at most 16 per session), terminal agent PID/birth token/terminal identifier, and (on macOS) the owning application PID, process-start identity, bundle identifier, and name. Digests correlate Codex approvals that omit the tool-call ID without retaining the input itself. Hook bodies, prompts, tool arguments/results, complete workspace paths, terminal contents, and transcripts are not retained or sent anywhere. Hook responses are always `{}` and never grant permission, deny a tool, or continue a turn.
 
 Native surface and installer support: macOS and Linux. Linux needs DejaVu Sans or Liberation Sans; the optional copy action uses `wl-copy` or `xclip`. Windows builds are compile-compatible but automatic hook setup and packaging are not enabled yet.
 

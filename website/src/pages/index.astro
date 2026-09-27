@@ -8,6 +8,7 @@ cd agent-pulse
 ./scripts/package.sh`;
 const install = `island-cli plugin install ./dist/com.sullivansome.agent-pulse`;
 const connect = `./scripts/agent-pulse-setup.sh`;
+const removeBundled = '/Applications/Island.app/Contents/Resources/plugins/com.sullivansome.agent-pulse/island-plugin-agent-pulse setup --remove';
 ---
 <Site>
   <section class="hero wrap" aria-labelledby="hero-title">
@@ -16,7 +17,7 @@ const connect = `./scripts/agent-pulse-setup.sh`;
       <h1 id="hero-title">Keep your agents<br class="desktop-break" /> in sight.</h1>
       <p class="lede">Claude Code, Codex, and Grok are working.<br class="desktop-break" /> See which session needs your next move.</p>
       <div class="actions"><a class="button" href="#setup">Set up Agent Pulse <span aria-hidden="true">↗</span></a><a class="text-link" href={metadata.links.source}>Read the source ↗</a></div>
-      <p class="hero-meta">macOS & Linux · MIT plugin · Island required</p>
+      <p class="hero-meta">MIT plugin · Included with Island for Mac</p>
     </div>
     <Preview />
   </section>
@@ -37,7 +38,8 @@ const connect = `./scripts/agent-pulse-setup.sh`;
 
   <section class="setup-band" id="setup" aria-labelledby="setup-title">
     <div class="wrap">
-      <div class="setup-intro"><div><h2 id="setup-title">Connect once.<br />Keep your usual workflow.</h2><p>Build the open-source plugin, install it in Island, then connect your agents.</p></div><p class="prerequisite">You’ll need a compatible Island host with its CLI, stable Rust with edition 2024 support, and macOS or Linux. <a href="https://island-companion.pages.dev/guide/">Island release status ↗</a></p></div>
+      <div class="setup-intro"><div><h2 id="setup-title">Connect once.<br />Keep your usual workflow.</h2><p>Agent Pulse ships with Island for Mac. Activate Island, enable Agent Pulse in Market → My plugins, then select Connect agents or … → Connection settings. You do not need Rust for the bundled plugin.</p></div><p class="prerequisite">Island 1.x costs US$19 once for two Macs, with 1.x updates and optional future major upgrades. There is no free trial. The public download supports Apple silicon and macOS 12+. <a href="https://island.brighteng.org/pricing/">Pricing and purchase terms ↗</a></p></div>
+      <p>To build the plugin yourself instead, follow the steps below with stable Rust supporting edition 2024 and a compatible Island host and CLI. Plugin builds support macOS and Linux; no public Island Linux installer is included in this release.</p>
       <ol class="setup-steps">
         <li><div class="step-copy"><h3>Build the plugin</h3><p>Run this in your terminal. Packaging creates a local plugin folder; it does not install hooks.</p></div><Code label="Clone and build" command={build} /></li>
         <li><div class="step-copy"><h3>Install in Island</h3><p>Review the requested permissions. You can also select the built folder through Market → My plugins → Install from folder.</p></div><Code label="Install the local package" command={install} /></li>
@@ -53,8 +55,8 @@ const connect = `./scripts/agent-pulse-setup.sh`;
       <details open><summary>Does “Turn ended” mean the job is done?</summary><p>It means the agent emitted a Stop event for one turn. A larger goal may continue. The next prompt starts work again; an ended turn is not a request for your input.</p></details>
       <details><summary>What happens when I close a terminal?</summary><p>Session-end hooks and process tracking remove closed CLI sessions. Desktop sessions without a controlling terminal rely on session hooks. Process-inspection errors are not treated as proof of closure.</p></details>
       <details><summary>Can it tell me that an agent is stuck?</summary><p>After 10 minutes without a hook, working sessions show “No recent signal”. A long model or tool call can also be silent. Agent Pulse reports what it observed; it cannot prove a task is stuck.</p></details>
-      <details><summary>How do I disconnect?</summary><p>Run <code>./scripts/agent-pulse-setup.sh --remove</code> from the source checkout before deleting plugin data. Disabling the surface in Island does not remove hooks. Unrelated hooks, backups, and recorded status are preserved.</p></details>
-      <details><summary>Is the plugin free?</summary><p>Agent Pulse is MIT licensed. The Island host and management CLI are separate, proprietary software. Their purchase terms are published on the Island website.</p><a href="https://island-companion.pages.dev/license/">Island terms ↗</a></details>
+      <details><summary>How do I disconnect?</summary><p>Remove the hooks before deleting Island or plugin data. For Island installed in Applications, run:</p><Code label="Remove hooks from bundled Agent Pulse" command={removeBundled} /><p>If you built from source, run <code>./scripts/agent-pulse-setup.sh --remove</code> from that checkout. Disabling the surface in Island does not remove hooks. Unrelated hooks, backups, and recorded status are preserved.</p></details>
+      <details><summary>Is the plugin free?</summary><p>Agent Pulse is free and MIT licensed. Running it in the official Island app requires an Island license: US$19 once for two Macs and Island 1.x updates. It does not include paid AI services. Compatible independent hosts may use the MIT plugin under its own terms.</p><a href="https://island.brighteng.org/terms/">Island terms ↗</a></details>
     </div>
   </section>
 </Site>
