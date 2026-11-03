@@ -1,6 +1,6 @@
 # Agent Pulse
 
-Claude Code, Codex (desktop and CLI), and the official xAI Grok CLI in one Island surface. Session status comes from local lifecycle hooks. No API key, server, transcript scanner, or terminal scraping is needed.
+Claude Code, Codex (desktop and CLI), and the official xAI Grok CLI in one Island surface. Session status comes from local lifecycle hooks. A Usage panel tracks provider-reported tokens and coding-plan allowances. No API key, hosted server, transcript scanner, or terminal scraping is needed.
 
 [Website and setup guide](https://island-agent-pulse.pages.dev/) · [Website development](website/README.md) · [Market discovery metadata](https://island-agent-pulse.pages.dev/.well-known/island-plugin.json)
 
@@ -62,11 +62,25 @@ Provider icons are bundled assets; see [asset provenance](assets/README.md). Exp
 
 Main sessions are monitored. Child hooks cannot finish their parent. Grok's Claude-compatible discovery is deduplicated. PermissionDenied resolves the tool request while the turn remains Working; only StopCancelled marks the turn Interrupted. Stop ends the foreground turn even when background tasks or future wakeups remain. Grok's small `active_sessions.json` registry supplies liveness only: after a 30-second registration grace period, a missing entry removes the closed session from the list. An unreadable registry does not change activity. No transcripts are scanned. Restarted/new sessions and the next lifecycle event refresh their status; historical state alone is not proof of a running process.
 
+## Tokens and coding-plan allowance
+
+Open **Usage** in the session header, even when no sessions are open. Select a provider to see its reported token usage, remaining plan percentages, and reset countdowns. Extra rate-limit buckets are available through **More**. These account allowances are shared across tasks; token counts are not converted into an estimated subscription quota.
+
+- **Codex:** the signed-in local `codex app-server` supplies account lifetime tokens through `account/usage/read` and current allowance windows through `account/rateLimits/read`. Once Codex hooks are connected, Agent Pulse refreshes these read-only endpoints once per minute in the background. The CLI manages authentication; Agent Pulse never reads credentials, scans transcripts, starts turns, buys credits, or consumes earned resets. The CLI must be installed and signed in; older versions without the token endpoint can still provide plan limits. Account totals follow the provider's reporting cadence.
+- **Claude Code:** setup installs a status-line receiver for `context_window` token counts and `rate_limits` (Claude Code v2.1.251+ for plan limits). Tokens are explicitly labeled **Latest context**, not a cumulative session/account total. When several sessions report, this is the most recently received context. Claude.ai Pro/Max subscriptions and supported gateway spend limits provide quota fields after an API response; other authentication modes or versions may omit them. An existing command and its layout settings are preserved: the receiver forwards the original stdin and output, and removal restores the original status line. If you replace the status line yourself, removal keeps your replacement. Reinstall hooks once after upgrading to add the receiver.
+- **Grok:** no supported token/plan feed is integrated; usage says unavailable while lifecycle monitoring continues.
+
+Missing values are unavailable, never zero. Failed refreshes retain the last reading with an explicit failure label; readings older than five minutes are stale. A passed reset hides the old percentage until a provider update arrives. Usage cannot mark a session working, waiting, or complete.
+
+`usage.json` stores only numeric token counts, scope, bounded quota labels, percentages, reset timestamps, and freshness. Claude status-line backups contain only the previous status-line configuration. No prompts, transcript paths, session content, account email, credentials, or workspace paths are retained in usage telemetry. Codex makes the documented account requests through its own service connection; Agent Pulse does not transmit session data.
+
 ## Commands and removal
 
 ```sh
 target/debug/island-plugin-agent-pulse status
 target/debug/island-plugin-agent-pulse status --json
+target/debug/island-plugin-agent-pulse usage
+target/debug/island-plugin-agent-pulse usage --refresh --json
 ./scripts/agent-pulse-setup.sh --provider claude
 ./scripts/agent-pulse-setup.sh --remove
 ```
@@ -92,6 +106,8 @@ Native surface and installer support: macOS and Linux. Linux needs DejaVu Sans o
 ## Integration references
 
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks)
+- [Claude Code status-line tokens and rate limits](https://code.claude.com/docs/en/statusline)
+- [Codex account usage and rate limits](https://learn.chatgpt.com/docs/app-server)
 - [Codex hooks and trust](https://learn.chatgpt.com/docs/hooks)
 - [Grok hooks and event envelopes](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/10-hooks.md)
 

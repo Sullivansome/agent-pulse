@@ -13,9 +13,9 @@ const removeBundled = '/Applications/Island.app/Contents/Resources/plugins/com.s
 <Site>
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="product-note"><span class="signal-mark" aria-hidden="true"></span>Local agent status, for Island</p>
+      <p class="product-note"><span class="signal-mark" aria-hidden="true"></span>A coding-agent session monitor for Mac</p>
       <h1 id="hero-title">Keep your agents<br class="desktop-break" /> in sight.</h1>
-      <p class="lede">Claude Code, Codex, and Grok are working.<br class="desktop-break" /> See which session needs your next move.</p>
+      <p class="lede">Follow multiple Claude Code, Codex, and Grok sessions. See which is working, which needs you, and which has ended its turn.</p>
       <div class="actions"><a class="button" href="#setup">Set up Agent Pulse <span aria-hidden="true">↗</span></a><a class="text-link" href={metadata.links.source}>Read the source ↗</a></div>
       <p class="hero-meta">MIT plugin · Included with Island for Mac</p>
     </div>
@@ -27,7 +27,7 @@ const removeBundled = '/Applications/Island.app/Contents/Resources/plugins/com.s
   </section>
 
   <section class="agents wrap" id="agents" aria-labelledby="agents-title">
-    <div class="section-intro"><h2 id="agents-title">Different agents.<br />One place to check.</h2><p>Agent Pulse listens to local lifecycle hooks. Each tool reports a little differently, and the interface keeps that distinction.</p></div>
+    <div class="section-intro"><h2 id="agents-title">Multiple sessions.<br />One place to check.</h2><p>Agent Pulse listens to local lifecycle hooks. Each tool reports a little differently, and the interface keeps that distinction.</p></div>
     <div class="provider-table">
       <div class="provider-row"><h3><img src="/icons/claude.png" width="32" height="32" alt="" loading="lazy" />Claude Code</h3><p>CLI lifecycle hooks</p><p>Working, permission requests, supported questions, and turn end.</p></div>
       <div class="provider-row"><h3><img src="/icons/codex.png" width="32" height="32" alt="" loading="lazy" />Codex</h3><p>Desktop + CLI hooks</p><p>Exact desktop task links. Review and trust hooks in Codex before the first signal.</p></div>
@@ -52,6 +52,8 @@ const removeBundled = '/Applications/Island.app/Contents/Resources/plugins/com.s
   <section class="details wrap" id="details" aria-labelledby="details-title">
     <div class="privacy-copy"><h2 id="details-title">Status stays<br />on your machine.</h2><p>The receiver records session identifiers, project names, lifecycle state, timestamps, and process identity. It keeps bounded request metadata and input hashes to match events.</p><p>Prompts, tool arguments, results, terminal contents, and transcripts are not retained. No API key or remote status service is needed.</p><a class="text-link" href="https://github.com/Sullivansome/agent-pulse#commands-and-removal">Inspect the data contract ↗</a></div>
     <div class="questions">
+      <details><summary>Can I monitor multiple Claude Code or Codex sessions?</summary><p>Yes. Connected sessions appear separately, with their project and latest lifecycle state. Hover over Island to inspect the list and open a session from its row. Start a task after setup so the session can send its first signal.</p></details>
+      <details><summary>Does this show token usage or account quotas?</summary><p>No. Agent Pulse monitors local session activity and lifecycle events. Check usage and account limits in the provider’s own app or account settings.</p></details>
       <details open><summary>Does “Turn ended” mean the job is done?</summary><p>It means the agent emitted a Stop event for one turn. A larger goal may continue. The next prompt starts work again; an ended turn is not a request for your input.</p></details>
       <details><summary>What happens when I close a terminal?</summary><p>Session-end hooks and process tracking remove closed CLI sessions. Desktop sessions without a controlling terminal rely on session hooks. Process-inspection errors are not treated as proof of closure.</p></details>
       <details><summary>Can it tell me that an agent is stuck?</summary><p>After 10 minutes without a hook, working sessions show “No recent signal”. A long model or tool call can also be silent. Agent Pulse reports what it observed; it cannot prove a task is stuck.</p></details>

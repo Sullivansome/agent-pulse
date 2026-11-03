@@ -173,7 +173,15 @@ pub fn inspect(home: &Path, data: &Path, use_env: bool) -> [Installation; 3] {
             .count();
         if matches == 0 {
             Installation::NotInstalled
-        } else if matches == events.len() && receiver_ready {
+        } else if matches == events.len()
+            && receiver_ready
+            && (provider != Provider::Claude
+                || setup::statusline_installed(
+                    &config,
+                    &setup::config_path(home, provider, use_env),
+                    data,
+                ))
+        {
             Installation::Installed
         } else {
             Installation::Incomplete

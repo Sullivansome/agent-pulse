@@ -297,7 +297,10 @@ fn activity_layout_and_secondary_controls_follow_content() {
     assert_eq!(render::preferred_height(2, Page::Sessions), 140);
     assert_eq!(render::preferred_height(128, Page::Sessions), 192);
     let ui = Ui::default();
-    assert_eq!(render::actions(&samples, &ui), vec![Action::Menu]);
+    assert_eq!(
+        render::actions(&samples, &ui),
+        vec![Action::Menu, Action::Usage]
+    );
     let menu = Ui {
         page: Page::Menu,
         ..Ui::default()

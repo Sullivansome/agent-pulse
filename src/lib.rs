@@ -9,6 +9,7 @@ pub mod render;
 pub mod setup;
 pub mod store;
 pub mod terminal;
+pub mod usage;
 
 pub const PLUGIN_ID: &str = "com.sullivansome.agent-pulse";
 

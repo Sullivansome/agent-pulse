@@ -21,6 +21,17 @@ impl Drop for Process {
 #[test]
 fn authenticated_surface_reports_attention_accepts_input_and_shuts_down() {
     let temp = tempfile::tempdir().unwrap();
+    let usage_fixture = island_plugin_agent_pulse::usage::codex(
+        &serde_json::json!({"rateLimits":{"primary":{"usedPercent":25,"windowDurationMins":300}}}),
+        &serde_json::json!({"summary":{"lifetimeTokens":1234567}}),
+        now_ms(),
+    );
+    island_plugin_agent_pulse::usage::record(
+        temp.path(),
+        Provider::Codex,
+        Some(usage_fixture.clone()),
+    )
+    .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -349,6 +360,68 @@ fn authenticated_surface_reports_attention_accepts_input_and_shuts_down() {
     }
     assert_eq!(launches, usize::from(can_open_codex));
     assert!(child.0.try_wait().unwrap().is_none());
+    // Open the real Usage surface without changing activity or presentation.
+    for event in [
+        InputEvent::PointerDown {
+            x: 270.0,
+            y: 13.0,
+            button: 0,
+        },
+        InputEvent::PointerUp {
+            x: 270.0,
+            y: 13.0,
+            button: 0,
+        },
+    ] {
+        write_json(&mut socket, &HostToPlugin::Input { event }).unwrap();
+    }
+    let mut expected_ui = island_plugin_agent_pulse::render::Ui {
+        page: island_plugin_agent_pulse::render::Page::Usage,
+        usage_provider: 1,
+        ..Default::default()
+    };
+    expected_ui.usage.codex = usage_fixture;
+    let expected = island_plugin_agent_pulse::render::Renderer::new().frame(
+        340,
+        248,
+        2.0,
+        &[],
+        &expected_ui,
+        now_ms(),
+    );
+    loop {
+        assert!(Instant::now() < deadline, "usage page did not render");
+        match read_message(&mut reader).unwrap() {
+            FramePacket::Json(bytes) => {
+                match serde_json::from_slice::<PluginToHost>(&bytes).unwrap() {
+                    PluginToHost::PreferredSize { w, h } => {
+                        assert_eq!((w, h), (340, 248));
+                        write_json(
+                            &mut socket,
+                            &HostToPlugin::SurfaceResize {
+                                surface_id: 1,
+                                w,
+                                h,
+                                scale: 2.0,
+                            },
+                        )
+                        .unwrap();
+                    }
+                    PluginToHost::Present { .. } | PluginToHost::Dismiss => {
+                        panic!("usage changed session presentation")
+                    }
+                    _ => {}
+                }
+            }
+            FramePacket::Frame(frame) if frame.height == 496 => {
+                // Compare the token/quota area; focus and hover are intentionally outside it.
+                let area = 156 * 680 * 4..400 * 680 * 4;
+                assert_eq!(&frame.pixels[area.clone()], &expected.pixels[area]);
+                break;
+            }
+            _ => {}
+        }
+    }
     // No config files are created simply by loading the plugin or inspecting connections.
     assert!(!temp.path().join("connected.json").exists());
     write_json(&mut socket, &HostToPlugin::Shutdown).unwrap();

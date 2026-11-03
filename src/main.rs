@@ -5,7 +5,7 @@ use island_plugin_agent_pulse::{
     model::{self, Provider, Status},
     navigation, now_ms,
     render::{self, Action, Page, Renderer, Ui},
-    setup, store, terminal,
+    setup, store, terminal, usage,
 };
 use island_plugin_api::{ExpandPhase, HostToPlugin, InputEvent, PluginToHost, PresentationMode};
 use island_plugin_sdk::PluginClient;
@@ -47,6 +47,21 @@ enum Cmd {
     Status {
         #[arg(long)]
         json: bool,
+    },
+    /// Read token usage and remaining plan allowances. Refresh uses the signed-in Codex CLI.
+    Usage {
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        refresh: bool,
+    },
+    /// Receive Claude's documented status-line telemetry and preserve its existing output.
+    #[command(hide = true)]
+    UsageReceive {
+        #[arg(long)]
+        forward_statusline: Option<PathBuf>,
+        #[arg(long, hide = true)]
+        island_agent_pulse: bool,
     },
     /// Render representative sample states for Market and visual QA.
     ExportPreviews { output: PathBuf },
@@ -127,6 +142,31 @@ fn main() -> Result<()> {
             Ok(())
         }
         Some(Cmd::ExportPreviews { output }) => render::export(&output),
+        Some(Cmd::Usage { json, refresh }) => {
+            if refresh {
+                store::private_dir(&dir)?;
+                let result = usage::codex::read(&dir);
+                usage::record(&dir, Provider::Codex, result.as_ref().ok().cloned())?;
+                if result.is_err() { eprintln!("Codex usage unavailable; check CLI sign-in and connectivity."); }
+            }
+            let state = usage::load(&dir)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&state)?);
+            } else {
+                for provider in Provider::ALL {
+                    let snapshot = state.get(provider);
+                    println!("{}: {} · {}", provider.name(), snapshot.token_label(), snapshot.freshness(now_ms()));
+                    if snapshot.windows.is_empty() { println!("  Plan remaining unavailable"); }
+                    for window in &snapshot.windows {
+                        let remaining = if window.expired(now_ms()) { "Awaiting update".into() }
+                            else { format!("{:.0}% remaining{}", window.remaining_percent, if snapshot.stale(now_ms()) { " (stale)" } else { "" }) };
+                        println!("  {}: {} · {}", window.label(), remaining, window.reset_label(now_ms()));
+                    }
+                }
+            }
+            Ok(())
+        }
+        Some(Cmd::UsageReceive { forward_statusline, .. }) => receive_usage(&dir, forward_statusline.as_deref()),
         None => match run(cli_data_override(&dir)) {
             // The SDK closes its writer as soon as it receives Shutdown. A final
             // frame can race that close; host disconnect is a normal exit.
@@ -135,6 +175,40 @@ fn main() -> Result<()> {
             result => result,
         },
     }
+}
+
+fn receive_usage(dir: &Path, forward: Option<&Path>) -> Result<()> {
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .take(1024 * 1024 + 1)
+        .read_to_end(&mut bytes)?;
+    anyhow::ensure!(
+        bytes.len() <= 1024 * 1024,
+        "status-line input exceeds 1 MiB"
+    );
+    if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+        // An observational receiver must not break the user's existing status line.
+        let _ = usage::record(dir, Provider::Claude, Some(usage::claude(&value, now_ms())));
+    }
+    if let Some(path) = forward {
+        let previous = setup::read_config(path)?;
+        if let Some(command) = previous["command"].as_str() {
+            let mut child = Command::new("sh")
+                .args(["-c", command])
+                .stdin(Stdio::piped())
+                .spawn()?;
+            // Run precisely the pre-existing user command, with the same input and output.
+            let write = child.stdin.take().unwrap().write_all(&bytes);
+            let status = child.wait()?;
+            if let Err(error) = write
+                && error.kind() != std::io::ErrorKind::BrokenPipe
+            {
+                return Err(error.into());
+            }
+            anyhow::ensure!(status.success(), "Existing status line failed");
+        }
+    }
+    Ok(())
 }
 
 // PluginClient's configured data directory is authoritative unless a caller gave
@@ -181,6 +255,8 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
     );
     let mut last_render = Instant::now() - Duration::from_secs(2);
     let mut last_connection_check = Instant::now() - Duration::from_secs(5);
+    let mut last_usage_check = Instant::now() - Duration::from_secs(usage::REFRESH_SECS);
+    let mut usage_worker: Option<usage::codex::Worker> = None;
     let mut frame_id = 0;
     let mut signature = None;
     let mut message_at = Instant::now();
@@ -361,6 +437,34 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
                     ui.focus = Some(Action::Back);
                     ui.hover = None;
                 }
+                Some(Action::Usage) => {
+                    ui.page = Page::Usage;
+                    ui.usage_provider = sessions
+                        .get(ui.selected)
+                        .map(|s| match s.provider {
+                            Provider::Claude => 0,
+                            Provider::Codex => 1,
+                            Provider::Grok => 2,
+                        })
+                        .unwrap_or(1);
+                    ui.usage_page = 0;
+                    ui.focus = Some(Action::Back);
+                    ui.hover = None;
+                }
+                Some(Action::UsageProvider(index)) => {
+                    ui.usage_provider = index;
+                    ui.usage_page = 0;
+                }
+                Some(Action::UsageNext) => {
+                    let count = ui
+                        .usage
+                        .get(Provider::ALL[ui.usage_provider])
+                        .windows
+                        .len()
+                        .div_ceil(2)
+                        .max(1);
+                    ui.usage_page = (ui.usage_page + 1) % count;
+                }
                 Some(Action::Row(_)) | Some(Action::Open) => {
                     if !client.permissions.iter().any(|p| p == "shell:open-url") {
                         ui.message = "Opening sessions is not permitted".into();
@@ -537,6 +641,16 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
                     .map(|home| connections::inspect(Path::new(&home), &dir, true))
                     .unwrap_or([connections::Installation::Unavailable; 3]);
                 last_connection_check = Instant::now();
+                ui.usage = usage::load(&dir).unwrap_or_default();
+                if ui.connections.installation[1] == connections::Installation::Installed
+                    && last_usage_check.elapsed() >= Duration::from_secs(usage::REFRESH_SECS)
+                    && usage_worker
+                        .as_ref()
+                        .is_none_or(|worker| worker.is_finished())
+                {
+                    usage_worker = Some(usage::codex::Worker::spawn(dir.clone()));
+                    last_usage_check = Instant::now();
+                }
             }
             if let Some((provider, ref id)) = selected_id {
                 ui.selected = sessions

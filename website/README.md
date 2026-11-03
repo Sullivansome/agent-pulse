@@ -47,3 +47,10 @@ The source and plugin are MIT licensed. The Island app and CLI are separate prop
 ## Initial production verification
 
 On 2026-09-23, deployment `89d59066` was published to `island-agent-pulse.pages.dev`. The Astro build and 14 browser checks passed. The production homepage, exact discovery metadata, four previews, and license notices returned HTTP 200; Island's CLI also imported the live descriptor successfully. A production browser verified preview selection and setup navigation. These checks validate the site, not a new native plugin release. Deployment preceded the source commit; publishing a deployment does not push Git commits.
+
+
+## Search and website analytics
+
+Configured 2026-10-13. Keep `public/googlebf3bfddd00bb9fdc.html` for verified Google Search Console URL-prefix ownership, plus `public/robots.txt` and `public/sitemap.xml`. The sitemap is submitted; its Search Console fetch status still needs successful processing.
+
+`src/components/GoogleAnalytics.astro` sends website page views to the existing Brighteng GA4 stream `G-ZXKPKDPRZW` only on the configured production hostname. It excludes query strings and fragments from page URLs and sends referrer origin only, with Google Signals and ad personalization disabled. Preview/local hosts do not collect. A real browser visit was received in GA4 Realtime. This measures the public website, not plugin usage or local agent/music data.

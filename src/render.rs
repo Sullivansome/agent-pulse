@@ -16,6 +16,9 @@ pub enum Action {
     Copy,
     Open,
     Settings,
+    Usage,
+    UsageProvider(usize),
+    UsageNext,
     Row(usize),
     Select(usize),
     Scrollbar,
@@ -26,6 +29,7 @@ pub enum Page {
     Sessions,
     Menu,
     Settings,
+    Usage,
 }
 #[derive(Default)]
 pub struct Ui {
@@ -42,6 +46,9 @@ pub struct Ui {
     pub page: Page,
     pub expanded: bool,
     pub codex_available: bool,
+    pub usage: crate::usage::Usage,
+    pub usage_provider: usize,
+    pub usage_page: usize,
 }
 
 impl Ui {
@@ -84,7 +91,7 @@ impl Ui {
 pub fn preferred_height(count: usize, page: Page) -> u32 {
     match page {
         Page::Menu => t::MENU_HEIGHT,
-        Page::Settings => t::SETTINGS_HEIGHT,
+        Page::Settings | Page::Usage => t::SETTINGS_HEIGHT,
         Page::Sessions if count == 0 => 132,
         Page::Sessions => {
             (t::HEADER + (count as f32 * t::ROW).min(t::LIST_VIEWPORT_HEIGHT) + t::BOTTOM) as u32
@@ -97,6 +104,7 @@ pub fn actions(sessions: &[Session], ui: &Ui) -> Vec<Action> {
     match ui.page {
         Page::Sessions => {
             let mut actions = vec![Action::Menu];
+            actions.push(Action::Usage);
             if sessions.is_empty() {
                 actions.push(Action::Setup);
             }
@@ -120,6 +128,18 @@ pub fn actions(sessions: &[Session], ui: &Ui) -> Vec<Action> {
         }
         Page::Settings if ui.loading => vec![Action::Back],
         Page::Settings => vec![Action::Back, Action::Setup],
+        Page::Usage => {
+            let mut actions = vec![
+                Action::Back,
+                Action::UsageProvider(0),
+                Action::UsageProvider(1),
+                Action::UsageProvider(2),
+            ];
+            if ui.usage.get(Provider::ALL[ui.usage_provider]).windows.len() > 2 {
+                actions.push(Action::UsageNext);
+            }
+            actions
+        }
     }
 }
 pub fn hit(w: u32, h: u32, sessions: &[Session], ui: &Ui, x: f32, y: f32) -> Option<Action> {
@@ -131,6 +151,9 @@ pub fn hit(w: u32, h: u32, sessions: &[Session], ui: &Ui, x: f32, y: f32) -> Opt
     }
     match ui.page {
         Page::Sessions => {
+            if x >= w as f32 - 94.0 && x < w as f32 - 42.0 && y < t::HEADER {
+                return Some(Action::Usage);
+            }
             if x >= w as f32 - 42.0 && y < t::HEADER {
                 return Some(Action::Menu);
             }
@@ -161,6 +184,20 @@ pub fn hit(w: u32, h: u32, sessions: &[Session], ui: &Ui, x: f32, y: f32) -> Opt
                 && !ui.loading
             {
                 return Some(Action::Setup);
+            }
+        }
+        Page::Usage => {
+            if (t::HEADER + 6.0..t::HEADER + 38.0).contains(&y)
+                && (t::INSET..w as f32 - t::INSET).contains(&x)
+            {
+                let width = (w as f32 - t::INSET * 2.0) / 3.0;
+                return Some(Action::UsageProvider(((x - t::INSET) / width) as usize));
+            }
+            if ui.usage.get(Provider::ALL[ui.usage_provider]).windows.len() > 2
+                && (t::CONNECTION_ACTION_Y..t::CONNECTION_ACTION_Y + 32.0).contains(&y)
+                && x >= w as f32 - 100.0
+            {
+                return Some(Action::UsageNext);
             }
         }
     }
@@ -281,7 +318,16 @@ impl Renderer {
                 } else {
                     TEXT_SECONDARY
                 },
-                w as f32 - 64.0,
+                w as f32 - 114.0,
+            );
+            control_bg(&mut c, ui, Action::Usage, w as f32 - 94.0, 1.0, 50.0, 25.0);
+            c.text(
+                w as f32 - 88.0,
+                6.0,
+                "Usage",
+                t::LABEL,
+                TEXT_SECONDARY,
+                44.0,
             );
             control_bg(&mut c, ui, Action::Menu, w as f32 - 39.0, 1.0, 30.0, 25.0);
             for i in 0..3 {
@@ -387,7 +433,9 @@ impl Renderer {
             c.text(
                 43.0,
                 6.0,
-                if ui.page == Page::Settings {
+                if ui.page == Page::Usage {
+                    "Tokens & plan remaining"
+                } else if ui.page == Page::Settings {
                     "Connections"
                 } else if ui.error && !ui.message.is_empty() {
                     &ui.message
@@ -432,6 +480,8 @@ impl Renderer {
                     );
                     c.text(w as f32 - 30.0, y + 10.0, "›", 14.0, TEXT_SECONDARY, 15.0);
                 }
+            } else if ui.page == Page::Usage {
+                self.usage(&mut c, w, ui, now);
             } else {
                 for (index, provider) in Provider::ALL.into_iter().enumerate() {
                     let y = t::HEADER + index as f32 * t::CONNECTION_ROW;
@@ -502,6 +552,142 @@ impl Renderer {
             }
         }
         c.frame
+    }
+
+    fn usage(&self, c: &mut Canvas<'_>, w: u32, ui: &Ui, now: u64) {
+        let provider = Provider::ALL[ui.usage_provider];
+        let snapshot = ui.usage.get(provider);
+        let tab_width = (w as f32 - t::INSET * 2.0) / 3.0;
+        for (index, name) in ["Claude", "Codex", "Grok"].into_iter().enumerate() {
+            let x = t::INSET + index as f32 * tab_width;
+            if index == ui.usage_provider {
+                c.rounded(x, t::HEADER + 6.0, tab_width - 4.0, 32.0, 8.0, t::SURFACE);
+            }
+            control_bg(
+                c,
+                ui,
+                Action::UsageProvider(index),
+                x,
+                t::HEADER + 6.0,
+                tab_width - 4.0,
+                32.0,
+            );
+            c.text(
+                x + 12.0,
+                t::HEADER + 14.0,
+                name,
+                t::LABEL,
+                if index == ui.usage_provider {
+                    TEXT_PRIMARY
+                } else {
+                    TEXT_SECONDARY
+                },
+                tab_width - 24.0,
+            );
+        }
+        c.text(
+            t::INSET,
+            78.0,
+            &snapshot.token_label(),
+            t::TITLE,
+            TEXT_PRIMARY,
+            w as f32 - t::INSET * 2.0,
+        );
+        if snapshot.windows.is_empty() {
+            c.text(
+                t::INSET,
+                118.0,
+                "Plan remaining unavailable",
+                t::TITLE,
+                TEXT_SECONDARY,
+                w as f32 - 28.0,
+            );
+            let hint = match provider {
+                Provider::Claude => [
+                    "Connect agents, then start Claude Code.",
+                    "Requires status-line plan usage support.",
+                ],
+                Provider::Codex => [
+                    "Connect agents and sign in to Codex CLI.",
+                    "Account usage refreshes every minute.",
+                ],
+                Provider::Grok => [
+                    "Grok usage isn't connected in Agent Pulse.",
+                    "Session activity remains available.",
+                ],
+            };
+            for (i, line) in hint.into_iter().enumerate() {
+                c.text(
+                    t::INSET,
+                    147.0 + i as f32 * 16.0,
+                    line,
+                    t::LABEL,
+                    TEXT_SECONDARY,
+                    w as f32 - 28.0,
+                );
+            }
+        } else {
+            let pages = snapshot.windows.len().div_ceil(2);
+            let page = ui.usage_page % pages;
+            for (i, window) in snapshot.windows.iter().skip(page * 2).take(2).enumerate() {
+                let y = 112.0 + i as f32 * t::CONNECTION_ROW;
+                let stale = snapshot.stale(now);
+                let remaining = if window.expired(now) {
+                    "Awaiting update".into()
+                } else {
+                    format!(
+                        "{:.0}% left{}",
+                        window.remaining_percent,
+                        if stale { " · old" } else { "" }
+                    )
+                };
+                let ink = if stale || window.expired(now) {
+                    TEXT_SECONDARY
+                } else if window.remaining_percent <= 10.0 {
+                    t::WAITING
+                } else {
+                    t::SUCCESS
+                };
+                c.text(
+                    t::INSET,
+                    y,
+                    &window.label(),
+                    t::LABEL,
+                    TEXT_PRIMARY,
+                    w as f32 - 150.0,
+                );
+                c.text(w as f32 - 132.0, y, &remaining, t::LABEL, ink, 118.0);
+                c.text(
+                    t::INSET,
+                    y + 18.0,
+                    &window.reset_label(now),
+                    t::LABEL,
+                    TEXT_SECONDARY,
+                    w as f32 - 28.0,
+                );
+            }
+            if pages > 1 {
+                button(
+                    c,
+                    ui,
+                    Action::UsageNext,
+                    (w as f32 - 100.0, t::CONNECTION_ACTION_Y, 86.0),
+                    &format!("More {}/{}", page + 1, pages),
+                );
+            }
+        }
+        c.text(
+            t::INSET,
+            t::CONNECTION_ACTION_Y + 8.0,
+            &snapshot.freshness(now),
+            t::LABEL,
+            TEXT_SECONDARY,
+            if snapshot.windows.len() > 2 {
+                w as f32 - 122.0
+            } else {
+                w as f32 - 28.0
+            },
+        );
     }
 }
 pub fn summary(sessions: &[Session]) -> String {
@@ -898,6 +1084,49 @@ pub fn export(path: &std::path::Path) -> anyhow::Result<()> {
             },
         ),
     ];
+    let usage = crate::usage::Usage {
+        codex: crate::usage::codex(
+            &serde_json::json!({"rateLimitsByLimitId": {
+                "codex": {"primary":{"usedPercent":27,"windowDurationMins":300,"resetsAt":14500},
+                    "secondary":{"usedPercent":64,"windowDurationMins":10080,"resetsAt":300000}},
+                "model": {"limitName":"Extra model", "primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":600}}
+            }}),
+            &serde_json::json!({"summary":{"lifetimeTokens":3456789}}),
+            99000,
+        ),
+        claude: crate::usage::claude(
+            &serde_json::json!({"context_window":{"total_input_tokens":15500,"total_output_tokens":1200},
+            "rate_limits":{"five_hour":{"used_percentage":98,"resets_at":300},"seven_day":{"used_percentage":42,"resets_at":200000}}}),
+            99000,
+        ),
+        ..crate::usage::Usage::default()
+    };
+    for (name, provider, page, stale) in [
+        ("usage-codex", 1, 0, false),
+        ("usage-claude", 0, 0, false),
+        ("usage-unavailable", 2, 0, false),
+        ("usage-more", 1, 1, false),
+        ("usage-stale", 1, 0, true),
+    ] {
+        let mut usage = usage.clone();
+        if stale {
+            usage.codex.refresh_failed = true;
+            usage.codex.windows[0].resets_at = Some(90);
+        }
+        states.push((
+            name,
+            t::WIDTH,
+            t::SETTINGS_HEIGHT,
+            vec![],
+            Ui {
+                page: Page::Usage,
+                usage,
+                usage_provider: provider,
+                usage_page: page,
+                ..base()
+            },
+        ));
+    }
     let many: Vec<_> = [
         "island",
         "companion",

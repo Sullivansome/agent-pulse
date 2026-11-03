@@ -2,6 +2,7 @@
 use crate::{hooks, model::Provider, store};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::Read,
@@ -96,6 +97,77 @@ pub fn read_config(path: &Path) -> Result<Value> {
         .with_context(|| format!("Invalid JSON in {}; left unchanged", path.display()))
 }
 
+/// Preserve the entire previous statusLine object, including layout settings.
+/// Only restore while our wrapper is still installed; later user edits win.
+fn statusline_backup(config: &Path, data: &Path) -> PathBuf {
+    data.join(format!(
+        "claude-statusline-{:x}.json",
+        Sha256::digest(config.to_string_lossy().as_bytes())
+    ))
+}
+
+fn statusline_command(data: &Path, backup: &Path) -> String {
+    format!(
+        "{} usage-receive --data-dir {} --forward-statusline {} {MARKER}",
+        quote(&data.join("bin/island-agent-pulse").to_string_lossy()),
+        quote(&data.to_string_lossy()),
+        quote(&backup.to_string_lossy())
+    )
+}
+
+pub fn statusline_installed(value: &Value, config: &Path, data: &Path) -> bool {
+    let backup = statusline_backup(config, data);
+    value["statusLine"]["command"].as_str() == Some(&statusline_command(data, &backup))
+        && backup.is_file()
+        && read_config(&backup).is_ok()
+}
+
+fn statusline(value: &mut Value, config: &Path, data: &Path, remove: bool) -> Result<()> {
+    let backup = statusline_backup(config, data);
+    let ours = value["statusLine"]["command"]
+        .as_str()
+        .is_some_and(|c| c.contains("usage-receive") && c.contains(MARKER));
+    if remove {
+        if ours {
+            anyhow::ensure!(
+                backup.is_file(),
+                "Original Claude status line backup missing"
+            );
+            let original = read_config(&backup)?;
+            if original.is_null() {
+                value.as_object_mut().unwrap().remove("statusLine");
+            } else {
+                value["statusLine"] = original;
+            }
+        }
+        return Ok(());
+    }
+    if ours {
+        anyhow::ensure!(
+            backup.is_file(),
+            "Original Claude status line backup missing"
+        );
+    } else {
+        let original = value.get("statusLine").cloned().unwrap_or(Value::Null);
+        anyhow::ensure!(
+            original.is_null()
+                || (original["type"] == "command" && original["command"].is_string()),
+            "Unsupported Claude status line; configuration left unchanged"
+        );
+        store::atomic_write(&backup, &serde_json::to_vec(&original)?)?;
+    }
+    let original = read_config(&backup)?;
+    let mut wrapper = if original.is_object() {
+        original
+    } else {
+        json!({})
+    };
+    wrapper["type"] = json!("command");
+    wrapper["command"] = json!(statusline_command(data, &backup));
+    value["statusLine"] = wrapper;
+    Ok(())
+}
+
 /// Validate every destination before changing any config; back up each changed file.
 pub fn configure(
     home: &Path,
@@ -121,6 +193,9 @@ pub fn configure(
             provider,
             if remove { None } else { Some(&command) },
         )?;
+        if provider == Provider::Claude {
+            statusline(&mut new, &path, data, remove)?;
+        }
         if old != new {
             changes.push((path, new));
         }
