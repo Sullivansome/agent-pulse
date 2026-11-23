@@ -7,7 +7,7 @@ use island_plugin_agent_pulse::{
     render::{self, Action, Page, Renderer, Ui},
     setup, store, terminal, usage,
 };
-use island_plugin_api::{ExpandPhase, HostToPlugin, InputEvent, PluginToHost, PresentationMode};
+use island_plugin_api::{ExpandPhase, HostToPlugin, InputEvent, PluginToHost};
 use island_plugin_sdk::PluginClient;
 use std::{
     io::{Read, Write},
@@ -259,10 +259,14 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
     let mut usage_worker: Option<usage::codex::Worker> = None;
     let mut frame_id = 0;
     let mut signature = None;
+    // A non-sticky presentation expires in the host after its TTL. Once it
+    // lapses, the same signature falls back to the idle entry instead of
+    // leaving open sessions hidden.
+    let mut transient_until: Option<Instant> = None;
+    let mut lapsed: Option<String> = None;
     let mut message_at = Instant::now();
     let mut sessions = vec![];
     let mut selected_id: Option<(Provider, String)> = None;
-    let mut first = true;
     let mut requested_size = None;
     let mut launch = navigation::LaunchState::default();
     loop {
@@ -659,7 +663,15 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
                     .unwrap_or(0);
             }
             ui.selected = ui.selected.min(sessions.len().saturating_sub(1));
-            let next = model::presentation(&sessions, now);
+            if transient_until.is_some_and(|at| Instant::now() >= at) {
+                transient_until = None;
+                lapsed = signature.clone();
+            }
+            let configured = ui.connections.configured();
+            let mut next = model::island_presentation(&sessions, now, configured);
+            if lapsed.is_some() && next.as_ref().map(|(_, _, sig)| sig) == lapsed.as_ref() {
+                next = model::idle_presentation(&sessions, configured);
+            }
             let next_signature = next.as_ref().map(|(_, _, sig)| sig.clone());
             let presenting = next_signature != signature;
             if presenting {
@@ -675,10 +687,18 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
                     ui.hover = None;
                     ui.pressed = None;
                 }
+                transient_until = next
+                    .as_ref()
+                    .filter(|(_, sticky, _)| !sticky)
+                    .map(|_| Instant::now() + Duration::from_millis(model::TRANSIENT_TTL_MS));
                 match &next {
                     Some((priority, sticky, _)) => client.present_with_mode(
                         *priority,
-                        if *sticky { None } else { Some(12_000) },
+                        if *sticky {
+                            None
+                        } else {
+                            Some(model::TRANSIENT_TTL_MS)
+                        },
                         *sticky,
                         Some("Agent status changed".into()),
                         model::presentation_mode(*priority),
@@ -687,16 +707,6 @@ fn run(override_dir: Option<PathBuf>) -> Result<()> {
                 }
                 signature = next_signature;
             }
-            if first && next.is_none() {
-                client.present_with_mode(
-                    5,
-                    None,
-                    true,
-                    Some("Agent Pulse ready".into()),
-                    PresentationMode::Hover,
-                )?;
-            }
-            first = false;
             // Hide is sticky until the next significant lifecycle change. Frames alone do not present.
             let primary = sessions.first();
             client.send(&PluginToHost::SetCollapsedMeta {

@@ -399,6 +399,38 @@ pub fn presentation_mode(_priority: u8) -> island_plugin_api::PresentationMode {
     island_plugin_api::PresentationMode::Hover
 }
 
+/// Priority of the quiet presentation that keeps open, idle sessions
+/// reachable by hover.
+pub const IDLE_PRIORITY: u8 = 5;
+
+/// What the island should present. Live activity uses [`presentation`]; open
+/// but idle sessions keep a quiet low-priority entry. With no sessions
+/// Agent Pulse presents nothing, so the island hides instead of showing an
+/// empty state — except before any agent hooks are installed (`configured`
+/// false), when the quiet entry keeps Connect agents reachable.
+pub fn island_presentation(
+    sessions: &[Session],
+    now: u64,
+    configured: bool,
+) -> Option<(u8, bool, String)> {
+    presentation(sessions, now).or_else(|| idle_presentation(sessions, configured))
+}
+
+/// Quiet entry for open sessions with no live activity, or for first-run
+/// setup; `None` once connected with no sessions.
+pub fn idle_presentation(sessions: &[Session], configured: bool) -> Option<(u8, bool, String)> {
+    if !sessions.is_empty() {
+        Some((IDLE_PRIORITY, true, "idle".into()))
+    } else if !configured {
+        Some((IDLE_PRIORITY, true, "setup".into()))
+    } else {
+        None
+    }
+}
+
+/// Host-side lifetime of a non-sticky (turn ended / failed) presentation.
+pub const TRANSIENT_TTL_MS: u64 = 12_000;
+
 /// A change of tool name does not repeatedly expand a manually collapsed island.
 pub fn presentation(sessions: &[Session], now: u64) -> Option<(u8, bool, String)> {
     let active = sessions

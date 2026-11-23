@@ -524,3 +524,34 @@ fn duplicate_clicks_and_stale_replies_cannot_start_or_finish_another_navigation(
     assert!(!launch.finish(second));
     assert!(launch.begin(now + Duration::from_secs(6)).is_some());
 }
+
+#[test]
+fn no_sessions_presents_nothing_so_the_island_hides() {
+    assert!(model::island_presentation(&[], 100_000, true).is_none());
+    assert!(model::idle_presentation(&[], true).is_none());
+}
+
+#[test]
+fn first_run_without_hooks_keeps_connect_agents_reachable() {
+    let (priority, sticky, signature) = model::island_presentation(&[], 100_000, false).unwrap();
+    assert_eq!(priority, model::IDLE_PRIORITY);
+    assert!(sticky);
+    assert_eq!(signature, "setup");
+}
+
+#[test]
+fn open_idle_sessions_stay_reachable_with_a_quiet_presentation() {
+    let now = 100_000;
+    let mut sessions = render::samples(now);
+    sessions.retain(|s| s.status == Status::Ready);
+    assert!(!sessions.is_empty());
+    // Live: the turn-ended notice. After it lapses: the quiet idle entry.
+    assert_eq!(
+        model::island_presentation(&sessions, now, true).unwrap().0,
+        55
+    );
+    let (priority, sticky, _) = model::island_presentation(&sessions, now + 13_000, true).unwrap();
+    assert_eq!(priority, model::IDLE_PRIORITY);
+    assert!(sticky);
+    assert!(model::presentation(&sessions, now + 13_000).is_none());
+}
