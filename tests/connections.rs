@@ -1,8 +1,9 @@
+#[cfg(unix)]
+use island_plugin_agent_pulse::setup;
 use island_plugin_agent_pulse::{
     connections::{self, Connections, Installation},
     model::{Provider, STALE_MS},
     render::{self, Action, Page, Renderer, Ui},
-    setup,
 };
 
 #[test]
